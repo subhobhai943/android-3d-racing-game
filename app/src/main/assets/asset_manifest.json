@@ -1,42 +1,64 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "cars": [
     {
       "id": "sports_car",
-      "name": "Sports Car",
+      "name": "Redemoinho 22",
       "model": "models/cars/sports_car.glb",
-      "mass": 1200,
-      "max_speed": 180,
-      "acceleration": 8.5
-    },
-    {
-      "id": "formula_car",
-      "name": "Formula Racer",
-      "model": "models/cars/formula_car.glb",
-      "mass": 750,
+      "mass": 1080,
       "max_speed": 220,
       "acceleration": 12.0
     },
     {
-      "id": "vintage_car",
-      "name": "Vintage Racer",
-      "model": "models/cars/vintage_car.glb",
-      "mass": 950,
-      "max_speed": 160,
+      "id": "rally_coupe",
+      "name": "Basalto 16",
+      "model": "models/cars/rally_coupe.glb",
+      "mass": 1130,
+      "max_speed": 200,
+      "acceleration": 10.5
+    },
+    {
+      "id": "muscle_car",
+      "name": "Trovao 4T",
+      "model": "models/cars/muscle_car.glb",
+      "mass": 1300,
+      "max_speed": 190,
+      "acceleration": 9.5
+    },
+    {
+      "id": "offroad_car",
+      "name": "Serrote 32",
+      "model": "models/cars/offroad_car.glb",
+      "mass": 1750,
+      "max_speed": 175,
+      "acceleration": 8.8
+    },
+    {
+      "id": "classic_car",
+      "name": "Dengo 1.6",
+      "model": "models/cars/classic_car.glb",
+      "mass": 920,
+      "max_speed": 155,
       "acceleration": 7.0
     }
   ],
   "tracks": [
     {
-      "id": "city_circuit",
-      "name": "City Circuit",
-      "laps": 5,
-      "length": 4.2
+      "id": "speedway_oval",
+      "name": "Speedway Circuit",
+      "laps": 3,
+      "length": 0.42
     }
   ],
   "textures": {
-    "car_paints": ["car_paint_red.png", "car_paint_blue.png"],
-    "materials": ["metal_texture.png", "tire_texture.png"],
-    "environment": ["asphalt.png", "grass.png", "concrete.png"]
+    "cars": [
+      "textures/cars/carbon_fiber.png"
+    ],
+    "environment": [
+      "textures/tracks/asphalt.png",
+      "textures/tracks/barrier.png",
+      "textures/tracks/finish_line.png",
+      "textures/tracks/grass.jpg"
+    ]
   }
 }

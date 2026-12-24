@@ -24,6 +24,7 @@ public:
     bool initialize();
     void resize(int width, int height);
     void beginFrame();
+    void renderModel(Model& model);
     void renderModel(Model& model, const Vector3& color);
     void endFrame();
     void shutdown();

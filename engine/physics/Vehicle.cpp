@@ -1,127 +1,117 @@
 #include "Vehicle.h"
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 
 namespace RacingEngine {
 
 Vehicle::Vehicle()
-    : position(0, 0.5f, 0), velocity(0, 0, 0), acceleration(0, 0, 0),
-      steeringAngle(0.0f), speed(0.0f), maxSpeed(80.0f),
-      accelerationForce(40.0f), brakeForce(60.0f),
-      mass(1200.0f), drag(0.98f), friction(2.0f), turnSpeed(2.5f) {
+    : position(0.0f, 0.0f, 0.0f),
+      velocity(0.0f, 0.0f, 0.0f),
+      yaw(0.0f),
+      forwardSpeed(0.0f),
+      throttleInput(0.0f),
+      brakeInput(0.0f),
+      steerInput(0.0f) {}
+
+void Vehicle::reset(const Vector3& startPos, float startYaw) {
+    position = startPos;
+    velocity = Vector3(0.0f, 0.0f, 0.0f);
+    yaw = startYaw;
+    forwardSpeed = 0.0f;
+    throttleInput = 0.0f;
+    brakeInput = 0.0f;
+    steerInput = 0.0f;
 }
 
-void Vehicle::update(float deltaTime) {
-    updatePhysics(deltaTime);
+void Vehicle::setControls(float throttle, float brake, float steer) {
+    throttleInput = std::max(0.0f, std::min(1.0f, throttle));
+    brakeInput = std::max(0.0f, std::min(1.0f, brake));
+    steerInput = std::max(-1.0f, std::min(1.0f, steer));
 }
 
-void Vehicle::applyAcceleration(float amount) {
-    amount = fmaxf(0.0f, fminf(1.0f, amount));
-
-    // Calculate forward direction based on current heading
-    float heading = atan2f(velocity.x, velocity.z);
-    if (speed < 0.5f) {
-        heading = steeringAngle;
-    }
-
-    float forwardX = sinf(heading);
-    float forwardZ = cosf(heading);
-
-    float force = accelerationForce * amount / mass;
-    acceleration.x += forwardX * force;
-    acceleration.z += forwardZ * force;
-}
-
-void Vehicle::applyBrake(float amount) {
-    amount = fmaxf(0.0f, fminf(1.0f, amount));
-
-    if (speed > 0.1f) {
-        float brakeX = -(velocity.x / speed) * brakeForce * amount / mass;
-        float brakeZ = -(velocity.z / speed) * brakeForce * amount / mass;
-        acceleration.x += brakeX;
-        acceleration.z += brakeZ;
-    } else if (speed > 0) {
-        // Full stop
-        velocity.x = 0;
-        velocity.z = 0;
-    }
-}
-
-void Vehicle::applySteering(float angle) {
-    steeringAngle = angle;
-
-    // Apply steering force proportional to speed
-    if (speed > 1.0f) {
-        float steerForce = angle * turnSpeed * fminf(speed / maxSpeed, 1.0f);
-
-        // Calculate perpendicular direction
-        float heading = atan2f(velocity.x, velocity.z);
-        float perpX = cosf(heading);
-        float perpZ = -sinf(heading);
-
-        // Don't apply lateral acceleration directly to velocity
-        // Instead, rotate the velocity vector
-        float rotAngle = steerForce * 0.016f; // Approximate for 60fps
-        float cosA = cosf(rotAngle);
-        float sinA = sinf(rotAngle);
-        float newVx = velocity.x * cosA - velocity.z * sinA;
-        float newVz = velocity.x * sinA + velocity.z * cosA;
-        velocity.x = newVx;
-        velocity.z = newVz;
-    }
+Vector3 Vehicle::getForward() const {
+    return Vector3(std::sin(yaw), 0.0f, std::cos(yaw));
 }
 
 float Vehicle::getSpeed() const {
-    return sqrtf(velocity.x * velocity.x + velocity.z * velocity.z);
+    return std::sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
 }
 
-void Vehicle::updatePhysics(float deltaTime) {
-    // Update velocity
-    velocity.x += acceleration.x * deltaTime;
-    velocity.y += acceleration.y * deltaTime;
-    velocity.z += acceleration.z * deltaTime;
+void Vehicle::update(float deltaTime) {
+    if (deltaTime <= 0.0f) return;
 
-    // Apply drag (air resistance)
-    velocity.x *= drag;
-    velocity.z *= drag;
-
-    // Apply ground friction when not accelerating
-    speed = getSpeed();
-    if (speed > 0.01f && acceleration.lengthSquared() < 0.001f) {
-        float frictionForce = friction * deltaTime;
-        if (frictionForce > speed) frictionForce = speed;
-        float factor = (speed - frictionForce) / speed;
-        velocity.x *= factor;
-        velocity.z *= factor;
+    // 1. Update heading based on speed (steerInput: -1 = left/+yaw, +1 = right/-yaw)
+    float absSpeed = std::fabs(forwardSpeed);
+    if (absSpeed > 0.25f) {
+        float speedFactor = std::min(1.0f, absSpeed / 8.0f);
+        // Slightly reduce turn rate at top speed for stability
+        float highSpeedScale = 1.0f - 0.28f * std::min(1.0f, absSpeed / specs.maxSpeed);
+        float dirSign = (forwardSpeed >= 0.0f) ? 1.0f : -1.0f;
+        yaw -= steerInput * specs.turnRate * speedFactor * highSpeedScale * dirSign * deltaTime;
     }
 
-    // Clamp to max speed
-    clampSpeed();
+    // 2. Longitudinal acceleration / braking / reverse
+    if (throttleInput > 0.01f) {
+        if (forwardSpeed < 0.0f) {
+            forwardSpeed += specs.brakeRate * throttleInput * deltaTime;
+        } else {
+            forwardSpeed += specs.accelerationRate * throttleInput * deltaTime;
+        }
+    }
 
-    // Update position
+    if (brakeInput > 0.01f) {
+        if (forwardSpeed > 0.5f) {
+            forwardSpeed -= specs.brakeRate * brakeInput * deltaTime;
+            if (forwardSpeed < 0.0f) forwardSpeed = 0.0f;
+        } else {
+            // Allow gentle reversing when nearly stopped
+            forwardSpeed -= specs.accelerationRate * 0.45f * brakeInput * deltaTime;
+        }
+    }
+
+    // 3. Coasting rolling friction when neither throttle nor brake is pressed
+    if (throttleInput <= 0.01f && brakeInput <= 0.01f) {
+        if (forwardSpeed > 0.0f) {
+            forwardSpeed = std::max(0.0f, forwardSpeed - specs.rollingFriction * deltaTime);
+        } else if (forwardSpeed < 0.0f) {
+            forwardSpeed = std::min(0.0f, forwardSpeed + specs.rollingFriction * deltaTime);
+        }
+    }
+
+    // 4. Framerate-independent aerodynamic drag
+    forwardSpeed *= std::exp(-specs.dragCoeff * deltaTime);
+
+    // 5. Clamp speeds
+    forwardSpeed = std::max(-specs.maxReverseSpeed, std::min(specs.maxSpeed, forwardSpeed));
+
+    // 6. Blend actual velocity toward forward heading (smooth arcade grip / subtle drift)
+    Vector3 forward = getForward();
+    Vector3 desiredVel = forward * forwardSpeed;
+    float gripBlend = 1.0f - std::exp(-specs.grip * deltaTime);
+    velocity.x += (desiredVel.x - velocity.x) * gripBlend;
+    velocity.z += (desiredVel.z - velocity.z) * gripBlend;
+    velocity.y = 0.0f;
+
+    // 7. Integrate position
     position.x += velocity.x * deltaTime;
-    position.y += velocity.y * deltaTime;
     position.z += velocity.z * deltaTime;
-
-    // Keep car at ground level
-    if (position.y < 0.5f) {
-        position.y = 0.5f;
-        velocity.y = 0;
-    }
-
-    // Reset acceleration
-    acceleration = Vector3(0, 0, 0);
-
-    // Update speed
-    speed = getSpeed();
+    position.y = 0.0f;
 }
 
-void Vehicle::clampSpeed() {
-    float currentSpeed = getSpeed();
-    if (currentSpeed > maxSpeed) {
-        float scale = maxSpeed / currentSpeed;
-        velocity.x *= scale;
-        velocity.z *= scale;
+void Vehicle::applyCollisionResponse(const Vector3& pushback, const Vector3& wallNormal) {
+    position.x += pushback.x;
+    position.z += pushback.z;
+
+    float vDotN = velocity.x * wallNormal.x + velocity.z * wallNormal.z;
+    if (vDotN < 0.0f) {
+        // Remove velocity component going into the wall + slight scrape slowdown
+        velocity.x -= 1.25f * vDotN * wallNormal.x;
+        velocity.z -= 1.25f * vDotN * wallNormal.z;
+        velocity.x *= 0.85f;
+        velocity.z *= 0.85f;
+
+        Vector3 fwd = getForward();
+        forwardSpeed = velocity.x * fwd.x + velocity.z * fwd.z;
     }
 }
 

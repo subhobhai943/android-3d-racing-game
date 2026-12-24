@@ -14,6 +14,9 @@ Mesh::~Mesh() {
 }
 
 void Mesh::upload(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
+    destroy();
+    if (vertices.empty() || indices.empty()) return;
+
     indexCount = static_cast<GLsizei>(indices.size());
 
     glGenVertexArrays(1, &vao);
@@ -44,7 +47,7 @@ void Mesh::upload(const std::vector<Vertex>& vertices, const std::vector<unsigne
 }
 
 void Mesh::draw() const {
-    if (vao == 0) return;
+    if (vao == 0 || indexCount <= 0) return;
     glBindVertexArray(vao);
     glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0);
     glBindVertexArray(0);
@@ -59,27 +62,87 @@ void Mesh::destroy() {
 
 // Model implementation
 Model::Model()
-    : rotationAngle(0.0f), rotationAxis(0, 1, 0), scale(1, 1, 1) {}
+    : position(0, 0, 0), rotationAxis(0, 1, 0), rotationAngle(0.0f), scale(1, 1, 1) {}
 
 Model::~Model() {
     destroy();
 }
 
 void Model::addMesh(Mesh* mesh, unsigned int textureId) {
-    meshes.push_back({mesh, textureId});
+    MeshMaterial mat;
+    mat.textureId = textureId;
+    addMesh(mesh, mat);
+}
+
+void Model::addMesh(Mesh* mesh, const MeshMaterial& material) {
+    if (!mesh) return;
+    meshes.push_back({mesh, material});
+}
+
+void Model::addOwnedTexture(GLuint textureId) {
+    if (textureId != 0) {
+        ownedTextures.push_back(textureId);
+    }
 }
 
 void Model::draw(const Shader& shader) const {
+    drawWithTransform(shader, getModelMatrix());
+}
+
+void Model::drawWithTransform(const Shader& shader, const Matrix4& transform) const {
+    shader.setMat4("uModelMatrix", transform.data());
+
+    // First draw opaque meshes, then transparent meshes
+    for (int pass = 0; pass < 2; ++pass) {
+        bool wantBlend = (pass == 1);
+        for (const auto& entry : meshes) {
+            if (!entry.mesh || entry.material.alphaBlend != wantBlend) continue;
+
+            if (entry.material.doubleSided) {
+                glDisable(GL_CULL_FACE);
+            } else {
+                glEnable(GL_CULL_FACE);
+            }
+
+            if (wantBlend) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            } else {
+                glDisable(GL_BLEND);
+            }
+
+            shader.setVec3("uObjectColor",
+                           entry.material.baseColor[0],
+                           entry.material.baseColor[1],
+                           entry.material.baseColor[2]);
+            shader.setFloat("uAlpha", entry.material.baseColor[3]);
+
+            if (entry.material.textureId != 0) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, entry.material.textureId);
+                shader.setInt("uTexture", 0);
+                shader.setInt("uUseTexture", 1);
+            } else {
+                shader.setInt("uUseTexture", 0);
+            }
+
+            entry.mesh->draw();
+        }
+    }
+
+    glDisable(GL_BLEND);
+    glEnable(GL_CULL_FACE);
+}
+
+void Model::drawWithColorOverride(const Shader& shader, const Vector3& color) const {
     Matrix4 modelMat = getModelMatrix();
     shader.setMat4("uModelMatrix", modelMat.data());
+    shader.setInt("uUseTexture", 0);
+    shader.setVec3("uObjectColor", color.x, color.y, color.z);
+    shader.setFloat("uAlpha", 1.0f);
 
     for (const auto& entry : meshes) {
-        if (entry.textureId != 0) {
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, entry.textureId);
-            shader.setInt("uTexture", 0);
-        }
-        entry.mesh->draw();
+        if (entry.mesh) entry.mesh->draw();
     }
 }
 
@@ -92,11 +155,17 @@ void Model::destroy() {
         }
     }
     meshes.clear();
+
+    for (GLuint texId : ownedTextures) {
+        if (texId != 0) {
+            glDeleteTextures(1, &texId);
+        }
+    }
+    ownedTextures.clear();
 }
 
 Matrix4 Model::getModelMatrix() const {
-    Matrix4 model;
-    model = Matrix4::translate(position);
+    Matrix4 model = Matrix4::translate(position);
     if (rotationAngle != 0.0f) {
         model = model * Matrix4::rotate(rotationAngle, rotationAxis.x, rotationAxis.y, rotationAxis.z);
     }

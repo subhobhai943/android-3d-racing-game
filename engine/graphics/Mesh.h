@@ -14,6 +14,13 @@ struct Vertex {
     float texCoord[2];
 };
 
+struct MeshMaterial {
+    float baseColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    GLuint textureId = 0;
+    bool doubleSided = false;
+    bool alphaBlend = false;
+};
+
 class Mesh {
 public:
     Mesh();
@@ -23,7 +30,7 @@ public:
     void draw() const;
     void destroy();
 
-    bool isLoaded() const { return vao != 0; }
+    bool isLoaded() const { return vao != 0 && indexCount > 0; }
 
 private:
     GLuint vao;
@@ -38,7 +45,12 @@ public:
     ~Model();
 
     void addMesh(Mesh* mesh, unsigned int textureId = 0);
+    void addMesh(Mesh* mesh, const MeshMaterial& material);
+    void addOwnedTexture(GLuint textureId);
+
     void draw(const class Shader& shader) const;
+    void drawWithTransform(const class Shader& shader, const Matrix4& transform) const;
+    void drawWithColorOverride(const class Shader& shader, const Vector3& color) const;
     void destroy();
 
     void setPosition(const Vector3& pos) { position = pos; }
@@ -47,19 +59,22 @@ public:
         rotationAxis = axis;
     }
     void setScale(const Vector3& s) { scale = s; }
+    void setScale(float sx, float sy, float sz) { scale = Vector3(sx, sy, sz); }
     void setScale(float s) { scale = Vector3(s, s, s); }
 
     Matrix4 getModelMatrix() const;
 
     const Vector3& getPosition() const { return position; }
+    bool empty() const { return meshes.empty(); }
 
 private:
     struct MeshEntry {
         Mesh* mesh;
-        unsigned int textureId;
+        MeshMaterial material;
     };
 
     std::vector<MeshEntry> meshes;
+    std::vector<GLuint> ownedTextures;
     Vector3 position;
     Vector3 rotationAxis;
     float rotationAngle;

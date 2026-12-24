@@ -9,7 +9,6 @@
 
 namespace RacingEngine {
 
-// Embedded shaders
 static const char* vertexShaderSource = R"(#version 300 es
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
@@ -43,37 +42,58 @@ uniform vec3 uLightPos;
 uniform vec3 uViewPos;
 uniform vec3 uObjectColor;
 uniform vec3 uAmbientColor;
+uniform float uAlpha;
 uniform sampler2D uTexture;
 uniform int uUseTexture;
 
 out vec4 FragColor;
 
 void main() {
+    vec4 texSample = vec4(1.0);
     vec3 baseColor = uObjectColor;
+    float alpha = uAlpha;
+
     if (uUseTexture == 1) {
-        baseColor = texture(uTexture, vTexCoord).rgb;
+        texSample = texture(uTexture, vTexCoord);
+        baseColor = texSample.rgb * uObjectColor;
+        alpha = texSample.a * uAlpha;
     }
 
-    vec3 ambient = uAmbientColor * baseColor;
-
     vec3 norm = normalize(vNormal);
+    if (!gl_FrontFacing) {
+        norm = -norm;
+    }
+
+    // Hemisphere ambient lighting (warm sky above, cool bounce below)
+    float hemi = norm.y * 0.5 + 0.5;
+    vec3 ambient = mix(uAmbientColor * 0.75, uAmbientColor * 1.25, hemi) * baseColor;
+
+    // Key sun directional-like light
     vec3 lightDir = normalize(uLightPos - vFragPos);
     float diff = max(dot(norm, lightDir), 0.0);
-    vec3 diffuse = diff * vec3(1.0, 1.0, 0.95) * baseColor;
+    vec3 diffuse = diff * vec3(1.0, 0.98, 0.92) * baseColor;
 
+    // Subtle specular highlight
     vec3 viewDir = normalize(uViewPos - vFragPos);
-    vec3 reflectDir = reflect(-lightDir, norm);
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
-    vec3 specular = 0.5 * spec * vec3(1.0);
+    vec3 halfDir = normalize(lightDir + viewDir);
+    float spec = pow(max(dot(norm, halfDir), 0.0), 32.0);
+    vec3 specular = 0.25 * spec * vec3(1.0);
 
-    vec3 result = ambient + diffuse + specular;
-    FragColor = vec4(result, 1.0);
+    vec3 lit = ambient + diffuse + specular;
+
+    // Gentle distance fog blending toward sky horizon
+    float dist = length(uViewPos - vFragPos);
+    float fogFactor = clamp((dist - 160.0) / 260.0, 0.0, 1.0);
+    vec3 fogColor = vec3(0.55, 0.74, 0.95);
+    vec3 finalColor = mix(lit, fogColor, fogFactor);
+
+    FragColor = vec4(finalColor, alpha);
 }
 )";
 
 Renderer::Renderer()
-    : lightPosition(0, 50, 50),
-      ambientR(0.3f), ambientG(0.3f), ambientB(0.3f),
+    : lightPosition(80.0f, 160.0f, 100.0f),
+      ambientR(0.45f), ambientG(0.47f), ambientB(0.52f),
       screenWidth(0), screenHeight(0) {}
 
 Renderer::~Renderer() {
@@ -84,6 +104,7 @@ bool Renderer::initialize() {
     LOGI("Initializing renderer...");
 
     glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
     glFrontFace(GL_CCW);
@@ -102,7 +123,7 @@ void Renderer::resize(int width, int height) {
     screenHeight = height;
     glViewport(0, 0, width, height);
     float aspect = (float)width / (float)(height > 0 ? height : 1);
-    camera.setPerspective(60.0f, aspect, 0.1f, 1000.0f);
+    camera.setPerspective(60.0f, aspect, 0.2f, 800.0f);
 }
 
 void Renderer::beginFrame() {
@@ -119,12 +140,16 @@ void Renderer::beginFrame() {
     Vector3 camPos = camera.getPosition();
     shader.setVec3("uViewPos", camPos.x, camPos.y, camPos.z);
     shader.setVec3("uAmbientColor", ambientR, ambientG, ambientB);
+    shader.setFloat("uAlpha", 1.0f);
     shader.setInt("uUseTexture", 0);
 }
 
-void Renderer::renderModel(Model& model, const Vector3& color) {
-    shader.setVec3("uObjectColor", color.x, color.y, color.z);
+void Renderer::renderModel(Model& model) {
     model.draw(shader);
+}
+
+void Renderer::renderModel(Model& model, const Vector3& color) {
+    model.drawWithColorOverride(shader, color);
 }
 
 void Renderer::endFrame() {
@@ -132,8 +157,7 @@ void Renderer::endFrame() {
 }
 
 void Renderer::shutdown() {
-    shader.~Shader();
-    new (&shader) Shader();
+    shader.destroy();
 }
 
 void Renderer::setClearColor(float r, float g, float b, float a) {
@@ -149,10 +173,11 @@ Mesh* Renderer::createPlaneMesh(float width, float depth, float uvScale) {
     float hw = width * 0.5f;
     float hd = depth * 0.5f;
 
-    vertices[0] = {{-hw, 0, -hd}, {0, 1, 0}, {0, 0}};
-    vertices[1] = {{ hw, 0, -hd}, {0, 1, 0}, {uvScale, 0}};
-    vertices[2] = {{ hw, 0,  hd}, {0, 1, 0}, {uvScale, uvScale}};
-    vertices[3] = {{-hw, 0,  hd}, {0, 1, 0}, {0, uvScale}};
+    // CCW winding when viewed from above (+Y normal)
+    vertices[0] = {{-hw, 0,  hd}, {0, 1, 0}, {0, uvScale}};
+    vertices[1] = {{ hw, 0,  hd}, {0, 1, 0}, {uvScale, uvScale}};
+    vertices[2] = {{ hw, 0, -hd}, {0, 1, 0}, {uvScale, 0}};
+    vertices[3] = {{-hw, 0, -hd}, {0, 1, 0}, {0, 0}};
 
     std::vector<unsigned int> indices = {0, 1, 2, 0, 2, 3};
 
@@ -164,32 +189,32 @@ Mesh* Renderer::createPlaneMesh(float width, float depth, float uvScale) {
 Mesh* Renderer::createCubeMesh(float size) {
     float s = size * 0.5f;
     std::vector<Vertex> vertices = {
-        // Front
+        // Front (+Z)
         {{-s, -s,  s}, {0, 0, 1}, {0, 0}},
         {{ s, -s,  s}, {0, 0, 1}, {1, 0}},
         {{ s,  s,  s}, {0, 0, 1}, {1, 1}},
         {{-s,  s,  s}, {0, 0, 1}, {0, 1}},
-        // Back
+        // Back (-Z)
         {{ s, -s, -s}, {0, 0, -1}, {0, 0}},
         {{-s, -s, -s}, {0, 0, -1}, {1, 0}},
         {{-s,  s, -s}, {0, 0, -1}, {1, 1}},
         {{ s,  s, -s}, {0, 0, -1}, {0, 1}},
-        // Top
+        // Top (+Y)
         {{-s,  s,  s}, {0, 1, 0}, {0, 0}},
         {{ s,  s,  s}, {0, 1, 0}, {1, 0}},
         {{ s,  s, -s}, {0, 1, 0}, {1, 1}},
         {{-s,  s, -s}, {0, 1, 0}, {0, 1}},
-        // Bottom
+        // Bottom (-Y)
         {{-s, -s, -s}, {0, -1, 0}, {0, 0}},
         {{ s, -s, -s}, {0, -1, 0}, {1, 0}},
         {{ s, -s,  s}, {0, -1, 0}, {1, 1}},
         {{-s, -s,  s}, {0, -1, 0}, {0, 1}},
-        // Right
+        // Right (+X)
         {{ s, -s,  s}, {1, 0, 0}, {0, 0}},
         {{ s, -s, -s}, {1, 0, 0}, {1, 0}},
         {{ s,  s, -s}, {1, 0, 0}, {1, 1}},
         {{ s,  s,  s}, {1, 0, 0}, {0, 1}},
-        // Left
+        // Left (-X)
         {{-s, -s, -s}, {-1, 0, 0}, {0, 0}},
         {{-s, -s,  s}, {-1, 0, 0}, {1, 0}},
         {{-s,  s,  s}, {-1, 0, 0}, {1, 1}},
@@ -198,7 +223,7 @@ Mesh* Renderer::createCubeMesh(float size) {
 
     std::vector<unsigned int> indices;
     for (int face = 0; face < 6; face++) {
-        unsigned int base = face * 4;
+        unsigned int base = static_cast<unsigned int>(face * 4);
         indices.push_back(base + 0);
         indices.push_back(base + 1);
         indices.push_back(base + 2);

@@ -1,17 +1,42 @@
 [
   {
-    "filename": "formula_car.glb",
-    "size_bytes": 0,
-    "size_mb": 0.0
-  },
-  {
-    "filename": "vintage_car.glb",
-    "size_bytes": 0,
-    "size_mb": 0.0
-  },
-  {
+    "id": "sports_car",
+    "name": "Redemoinho 22",
     "filename": "sports_car.glb",
-    "size_bytes": 0,
-    "size_mb": 0.0
+    "size_bytes": 197656,
+    "size_mb": 0.188,
+    "source": "kayquer/scitizia-frota-64 (CC0-1.0)"
+  },
+  {
+    "id": "rally_coupe",
+    "name": "Basalto 16",
+    "filename": "rally_coupe.glb",
+    "size_bytes": 182052,
+    "size_mb": 0.174,
+    "source": "kayquer/scitizia-frota-64 (CC0-1.0)"
+  },
+  {
+    "id": "muscle_car",
+    "name": "Trovao 4T",
+    "filename": "muscle_car.glb",
+    "size_bytes": 223012,
+    "size_mb": 0.213,
+    "source": "kayquer/scitizia-frota-64 (CC0-1.0)"
+  },
+  {
+    "id": "offroad_car",
+    "name": "Serrote 32",
+    "filename": "offroad_car.glb",
+    "size_bytes": 197736,
+    "size_mb": 0.189,
+    "source": "kayquer/scitizia-frota-64 (CC0-1.0)"
+  },
+  {
+    "id": "classic_car",
+    "name": "Dengo 1.6",
+    "filename": "classic_car.glb",
+    "size_bytes": 170872,
+    "size_mb": 0.163,
+    "source": "kayquer/scitizia-frota-64 (CC0-1.0)"
   }
 ]

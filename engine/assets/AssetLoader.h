@@ -9,7 +9,7 @@ namespace RacingEngine {
 
 struct ModelData {
     std::vector<unsigned char> data;
-    size_t size;
+    size_t size = 0;
 };
 
 class AssetLoader {
@@ -18,7 +18,8 @@ public:
     static ModelData loadModel(const std::string& path);
     static std::vector<unsigned char> loadTexture(const std::string& path);
     static std::string loadConfig();
-    
+    static bool exists(const std::string& path);
+
 private:
     static AAssetManager* assetManager;
 };

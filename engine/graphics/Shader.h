@@ -13,21 +13,23 @@ public:
 
     bool loadFromString(const char* vertexSource, const char* fragmentSource);
     bool loadFromFile(const char* vertexPath, const char* fragmentPath);
-    
-    void use();
-    void unuse();
-    
+    void destroy();
+
+    void use() const;
+    void unuse() const;
+
     // Uniform setters
-    void setInt(const char* name, int value);
-    void setFloat(const char* name, float value);
-    void setVec3(const char* name, float x, float y, float z);
-    void setMat4(const char* name, const float* matrix);
-    
+    void setInt(const char* name, int value) const;
+    void setFloat(const char* name, float value) const;
+    void setVec3(const char* name, float x, float y, float z) const;
+    void setVec4(const char* name, float x, float y, float z, float w) const;
+    void setMat4(const char* name, const float* matrix) const;
+
     GLuint getProgramId() const { return programId; }
 
 private:
     GLuint programId;
-    
+
     GLuint compileShader(GLenum type, const char* source);
     bool linkProgram(GLuint vertexShader, GLuint fragmentShader);
 };

@@ -1,69 +1,83 @@
 {
-  "asset_version": "1.0.0",
-  "last_updated": "2026-12-21T07:59:59Z",
+  "asset_version": "2.0.0",
   "vehicles": [
     {
       "id": "sports_car",
-      "name": "Lightning Sports",
-      "model": "models/cars/sports_car_low.glb",
-      "textures": ["textures/cars/paint_metallic.jpg"],
+      "name": "Redemoinho 22",
+      "model": "models/cars/sports_car.glb",
+      "description": "C6 Rally Coupe (CC0)",
+      "stats": {
+        "top_speed": 220,
+        "acceleration": 12.0,
+        "handling": 9.2,
+        "weight": 1080
+      }
+    },
+    {
+      "id": "rally_coupe",
+      "name": "Basalto 16",
+      "model": "models/cars/rally_coupe.glb",
+      "description": "C5 Rally Coupe (CC0)",
       "stats": {
         "top_speed": 200,
-        "acceleration": 8.5,
-        "handling": 7.8,
-        "weight": 1200
-      }
-    },
-    {
-      "id": "formula_car",
-      "name": "F1 Thunder",
-      "model": "models/cars/formula_car.glb",
-      "textures": ["textures/cars/carbon_fiber.png"],
-      "stats": {
-        "top_speed": 250,
-        "acceleration": 10.0,
-        "handling": 9.5,
-        "weight": 750
-      }
-    },
-    {
-      "id": "classic_car",
-      "name": "Retro Racer",
-      "model": "models/cars/classic_car.glb",
-      "textures": ["textures/cars/paint_metallic.jpg"],
-      "stats": {
-        "top_speed": 170,
-        "acceleration": 6.0,
-        "handling": 6.5,
-        "weight": 1100
+        "acceleration": 10.5,
+        "handling": 8.6,
+        "weight": 1130
       }
     },
     {
       "id": "muscle_car",
-      "name": "Power Beast",
+      "name": "Trovao 4T",
       "model": "models/cars/muscle_car.glb",
-      "textures": ["textures/cars/paint_metallic.jpg"],
+      "description": "C4 Rally Sedan (CC0)",
       "stats": {
-        "top_speed": 180,
-        "acceleration": 9.0,
-        "handling": 6.0,
-        "weight": 1500
+        "top_speed": 190,
+        "acceleration": 9.5,
+        "handling": 7.6,
+        "weight": 1300
+      }
+    },
+    {
+      "id": "offroad_car",
+      "name": "Serrote 32",
+      "model": "models/cars/offroad_car.glb",
+      "description": "C7 Off-Road Coupe (CC0)",
+      "stats": {
+        "top_speed": 175,
+        "acceleration": 8.8,
+        "handling": 7.2,
+        "weight": 1750
+      }
+    },
+    {
+      "id": "classic_car",
+      "name": "Dengo 1.6",
+      "model": "models/cars/classic_car.glb",
+      "description": "C1 Classic Coupe (CC0)",
+      "stats": {
+        "top_speed": 155,
+        "acceleration": 7.0,
+        "handling": 8.0,
+        "weight": 920
       }
     }
   ],
   "tracks": [
     {
-      "id": "speedway_circuit",
+      "id": "speedway_oval",
       "name": "Speedway Circuit",
       "difficulty": "medium",
-      "laps": 5,
-      "length_km": 4.8,
+      "laps": 3,
       "assets": {
-        "barriers": "models/tracks/barrier.glb",
-        "checkpoints": "models/tracks/checkpoint.glb",
-        "scenery": "models/tracks/tree.glb",
+        "finish_arch": "models/tracks/finish_arch.glb",
+        "tree_cluster": "models/tracks/tree_cluster.glb",
+        "tents": "models/tracks/tents.glb",
+        "track_straight": "models/tracks/track_straight.glb",
+        "track_corner": "models/tracks/track_corner.glb",
         "textures": [
-          "textures/tracks/asphalt.jpg",
+          "textures/tracks/asphalt.png",
+          "textures/tracks/barrier.png",
+          "textures/tracks/finish_line.png",
           "textures/tracks/grass.jpg"
         ]
       }
